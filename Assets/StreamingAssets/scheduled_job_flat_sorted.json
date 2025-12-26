@@ -1,0 +1,134 @@
+[
+  {
+    "job": 0,
+    "task": 0,
+    "Robot_id": "AGV",
+    "start_time": 0.0,
+    "end_time": 13.0,
+    "operation": {
+      "name": "storage_to_right",
+      "duration": "13.00s"
+    }
+  },
+  {
+    "job": 1,
+    "task": 0,
+    "Robot_id": "AGV",
+    "start_time": 13.0,
+    "end_time": 26.0,
+    "operation": {
+      "name": "right_to_storage",
+      "duration": "13.00s"
+    }
+  },
+  {
+    "job": 0,
+    "task": 1,
+    "Robot_id": "RightArm",
+    "start_time": 13.0,
+    "end_time": 22.0,
+    "operation": {
+      "name": "AGV Pick + Conveyor Drop",
+      "duration": "9.00s"
+    }
+  },
+  {
+    "job": 0,
+    "task": 2,
+    "Robot_id": "Conveyer",
+    "start_time": 22.0,
+    "end_time": 27.5,
+    "operation": {
+      "name": "right_to_left",
+      "duration": "5.50s"
+    }
+  },
+  {
+    "job": 1,
+    "task": 1,
+    "Robot_id": "RightArm",
+    "start_time": 26.0,
+    "end_time": 35.0,
+    "operation": {
+      "name": "AGV Pick + Conveyor Drop",
+      "duration": "9.00s"
+    }
+  },
+  {
+    "job": 0,
+    "task": 3,
+    "Robot_id": "LeftArm",
+    "start_time": 27.5,
+    "end_time": 36.8,
+    "operation": {
+      "name": "Conveyor Pick + Lane1 Drop",
+      "duration": "9.30s"
+    }
+  },
+  {
+    "job": 1,
+    "task": 2,
+    "Robot_id": "Conveyer",
+    "start_time": 35.0,
+    "end_time": 40.5,
+    "operation": {
+      "name": "right_to_left",
+      "duration": "5.50s"
+    }
+  },
+  {
+    "job": 0,
+    "task": 4,
+    "Robot_id": "RightArm",
+    "start_time": 36.8,
+    "end_time": 47.56,
+    "operation": {
+      "name": "Lane1 Pick + AGV Drop",
+      "duration": "10.76s"
+    }
+  },
+  {
+    "job": 1,
+    "task": 3,
+    "Robot_id": "LeftArm",
+    "start_time": 40.5,
+    "end_time": 49.8,
+    "operation": {
+      "name": "Conveyor Pick + Lane1 Drop",
+      "duration": "9.30s"
+    }
+  },
+  {
+    "job": 0,
+    "task": 5,
+    "Robot_id": "AGV",
+    "start_time": 47.56,
+    "end_time": 67.56,
+    "operation": {
+      "name": "right_to_delivery + delivery_to_right",
+      "duration": "20.00s"
+    }
+  },
+  {
+    "job": 1,
+    "task": 4,
+    "Robot_id": "RightArm",
+    "start_time": 49.8,
+    "end_time": 60.56,
+    "operation": {
+      "name": "Lane1 Pick + AGV Drop",
+      "duration": "10.76s"
+    }
+  },
+  {
+    "job": 1,
+    "task": 5,
+    "Robot_id": "AGV",
+    "start_time": 67.56,
+    "end_time": 87.56,
+    "operation": {
+      "name": "right_to_delivery + delivery_to_right",
+      "duration": "20.00s"
+    }
+  }
+]

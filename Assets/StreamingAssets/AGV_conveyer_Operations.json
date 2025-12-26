@@ -1,0 +1,72 @@
+[
+    {
+        "robotId": "AGV",
+        "operations": [
+            {
+                "name": "right_to_storage",
+                "duration": "13.00s",
+                "position": [-10.28, 0.81, -8.74]
+            },
+            {
+                "name": "storage_to_right",
+                "duration": "13.00s",
+                "position": [ -1.29, 0.81, 2.38 ]
+            },
+            {
+                "name": "right_to_delivery",
+                "duration": "10.00s",
+                "position": [-9.29, 0.81, 8.74]
+            },
+            {
+                "name": "delivery_to_right",
+                "duration": "10.00s",
+                "position": [ -1.29, 0.81, 2.38 ]
+            },
+            {
+                "name": "left_to_storage",
+                "duration": "10.00s",
+                "position": [ -10.28, 0.81, -8.74 ]
+            },
+            {
+                "name": "storage_to_left",
+                "duration": "10.00s",
+                "position": [ -1.54, 0.81, -3.92 ]
+            },
+            {
+                "name": "left_to_delivery",
+                "duration": "12.00s",
+                "position": [ -9.29, 0.81, 8.74 ]
+            },
+            {
+                "name": "delivery_to_left",
+                "duration": "12.00s",
+                "position": [ -1.54, 0.81, -3.92 ]
+            },
+            {
+                "name": "rightt_to_leftt",
+                "duration": "7.00s",
+                "position": [ -1.54, 0.81, -3.92 ]
+            },
+            {
+                "name": "left_to_right",
+                "duration": "7.00s",
+                "position": [ -1.29, 0.81, 2.38 ]
+            },
+            {
+                "name": "delivery_to_storage",
+                "duration": "13.00s",
+                "position": [ -10.28, 0.81, -8.74 ]
+            }
+        ]
+    },
+    {
+        "robotId": "Conveyer",
+        "operations": [
+            {
+                "name": "transfer",
+                "duration": "5.40s"
+            }
+        ]
+    }
+]
+
