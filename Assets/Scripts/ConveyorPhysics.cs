@@ -4,7 +4,7 @@ using UnityEngine;
 public class ConveyorPhysics : MonoBehaviour
 {
     [Tooltip("Speed of the conveyor (m/s)")]
-    public float beltSpeed = 0.3f;
+    public float beltSpeed = 0.2f;
 
     private void OnCollisionStay(Collision collision)
     {

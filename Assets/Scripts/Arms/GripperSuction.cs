@@ -39,7 +39,7 @@ public class GripperSuction : MonoBehaviour
             // Parent to gripper
             hit.transform.SetParent(attachPoint);
 
-            Debug.Log(" Cube Attached!");
+            //Debug.Log(" Cube Attached!");
             return;
         }
     }
@@ -66,6 +66,6 @@ public class GripperSuction : MonoBehaviour
 
         heldObjectRb = null;
 
-        Debug.Log(" Cube Released");
+        //Debug.Log(" Cube Released");
     }
 }

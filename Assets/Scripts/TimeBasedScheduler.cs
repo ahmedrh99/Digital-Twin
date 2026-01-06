@@ -1,4 +1,7 @@
-﻿using UnityEngine;
+﻿
+
+
+using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,10 +33,10 @@ public class TimeBasedScheduler : MonoBehaviour
     // =================================================
     [Header("MQTT")]
     public string mqttBroker = "127.0.0.1";
-    public int mqttPort = 1883;
+    public int mqttPort = 1884;
 
-    public string snapshotTopic = "factory/state/snapshot";
-    public string scheduleUpdateTopic = "factory/schedule/update";
+    public string snapshotTopic = "state/snapshot";
+    public string scheduleUpdateTopic = "schedule/update";
 
     private MqttClient mqttClient;
 
@@ -65,7 +68,7 @@ public class TimeBasedScheduler : MonoBehaviour
     }
 
     // =================================================
-    // SNAPSHOT STRUCTURES (MQTT OUTPUT)
+    // SNAPSHOT STRUCTURES
     // =================================================
     [System.Serializable]
     private class Snapshot
@@ -102,43 +105,56 @@ public class TimeBasedScheduler : MonoBehaviour
     }
 
     // =================================================
-    // TASK MAP (COMPOUND OPS — RESTORED)
+    // TASK MAP
     // =================================================
     private Dictionary<string, List<string>> taskMap =
         new Dictionary<string, List<string>>()
     {
-        { "AGV Pick + Conveyor Drop", new List<string>{ "AGV Pick", "Conveyor Drop" } },
-        { "Conveyor Pick + AGV Drop", new List<string>{ "Conveyor Pick", "AGV Drop" } },
+        { "AGV Pick + Conveyor Drop", new(){ "AGV Pick", "Conveyor Drop" } },
+        { "Conveyor Pick + AGV Drop", new(){ "Conveyor Pick", "AGV Drop" } },
 
-        { "Conveyor Pick + Lane1 Drop", new List<string>{ "Conveyor Pick", "Lane1 Drop" } },
-        { "Conveyor Pick + Lane2 Drop", new List<string>{ "Conveyor Pick", "Lane2 Drop" } },
-        { "Conveyor Pick + Lane3 Drop", new List<string>{ "Conveyor Pick", "Lane3 Drop" } },
-        { "Conveyor Pick + Lane4 Drop", new List<string>{ "Conveyor Pick", "Lane4 Drop" } },
-        { "Conveyor Pick + Lane5 Drop", new List<string>{ "Conveyor Pick", "Lane5 Drop" } },
+        { "Conveyor Pick + Lane1 Drop", new(){ "Conveyor Pick", "Lane1 Drop" } },
+        { "Conveyor Pick + Lane2 Drop", new(){ "Conveyor Pick", "Lane2 Drop" } },
+        { "Conveyor Pick + Lane3 Drop", new(){ "Conveyor Pick", "Lane3 Drop" } },
+        { "Conveyor Pick + Lane4 Drop", new(){ "Conveyor Pick", "Lane4 Drop" } },
+        { "Conveyor Pick + Lane5 Drop", new(){ "Conveyor Pick", "Lane5 Drop" } },
 
-        { "Lane1 Pick + AGV Drop", new List<string>{ "Lane1 Pick", "AGV Drop" } },
-        { "Lane2 Pick + AGV Drop", new List<string>{ "Lane2 Pick", "AGV Drop" } },
-        { "Lane3 Pick + AGV Drop", new List<string>{ "Lane3 Pick", "AGV Drop" } },
-        { "Lane4 Pick + AGV Drop", new List<string>{ "Lane4 Pick", "AGV Drop" } },
-        { "Lane5 Pick + AGV Drop", new List<string>{ "Lane5 Pick", "AGV Drop" } },
+        { "Lane1 Pick + AGV Drop", new(){ "Lane1 Pick", "AGV Drop" } },
+        { "Lane2 Pick + AGV Drop", new(){ "Lane2 Pick", "AGV Drop" } },
+        { "Lane3 Pick + AGV Drop", new(){ "Lane3 Pick", "AGV Drop" } },
+        { "Lane4 Pick + AGV Drop", new(){ "Lane4 Pick", "AGV Drop" } },
+        { "Lane5 Pick + AGV Drop", new(){ "Lane5 Pick", "AGV Drop" } },
 
-        { "Lane1 Pick + Conveyor Drop", new List<string>{ "Lane1 Pick", "Conveyor Drop" } },
-        { "Lane2 Pick + Conveyor Drop", new List<string>{ "Lane2 Pick", "Conveyor Drop" } },
-        { "Lane3 Pick + Conveyor Drop", new List<string>{ "Lane3 Pick", "Conveyor Drop" } },
-        { "Lane4 Pick + Conveyor Drop", new List<string>{ "Lane4 Pick", "Conveyor Drop" } },
-        { "Lane5 Pick + Conveyor Drop", new List<string>{ "Lane5 Pick", "Conveyor Drop" } },
+        { "Lane1 Pick + Conveyor Drop", new(){ "Lane1 Pick", "Conveyor Drop" } },
+        { "Lane2 Pick + Conveyor Drop", new(){ "Lane2 Pick", "Conveyor Drop" } },
+        { "Lane3 Pick + Conveyor Drop", new(){ "Lane3 Pick", "Conveyor Drop" } },
+        { "Lane4 Pick + Conveyor Drop", new(){ "Lane4 Pick", "Conveyor Drop" } },
+        { "Lane5 Pick + Conveyor Drop", new(){ "Lane5 Pick", "Conveyor Drop" } },
 
-        { "right_to_left", new List<string>{ "WAIT_CONVEYOR" } },
-        { "right_to_delivery + delivery_to_right", new List<string>{ "right_to_delivery", "delivery_to_right" } },
-        { "rightt_to_leftt + left_to_delivery", new List<string>{ "rightt_to_leftt", "left_to_delivery" } }
+        { "right_to_left", new(){ "WAIT_CONVEYOR" } },
+        { "right_to_delivery + delivery_to_right", new(){ "right_to_delivery", "delivery_to_right" } },
+        { "rightt_to_leftt + left_to_delivery", new(){ "rightt_to_leftt", "left_to_delivery" } },
+        { "delivery_to_right + right_to_delivery", new(){ "delivery_to_right", "right_to_delivery" } }
     };
 
     // =================================================
-    // INTERNAL
+    // INTERNAL STATE
     // =================================================
     private float t0;
-    private List<ScheduledTask> allTasks = new List<ScheduledTask>();
-    private List<Coroutine> activeRoutines = new List<Coroutine>();
+    private List<ScheduledTask> allTasks = new();
+    private List<Coroutine> activeRoutines = new();
+
+    private string pendingScheduleJson = null;
+    private bool hasNewSchedule = false;
+
+    // ✅ One press "arms" rescheduling; schedule can arrive later
+    private bool rescheduleRequested = false;
+
+    private int scheduleGeneration = 0;   // 🔒 invalidate old loops when we actually switch
+
+    private readonly object scheduleLock = new object();
+    private bool initialScheduleApplied = false;
+    private bool isInitialSchedule = true;
 
     // =================================================
     // UNITY
@@ -154,19 +170,17 @@ public class TimeBasedScheduler : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.S))
         {
             agv.SetDown(true);
+            rescheduleRequested = true;      // ✅ one press is enough
             PublishSnapshot("AGV_DOWN");
+            Debug.Log("[MAIN] AGV_DOWN pressed -> waiting for new schedule; current tasks continue.");
         }
 
         if (Input.GetKeyDown(KeyCode.D))
         {
             agv.SetDown(false);
+            rescheduleRequested = true;      // ✅ one press is enough
             PublishSnapshot("AGV_UP");
-        }
-
-        if (Input.GetKeyDown(KeyCode.A))
-        {
-           
-            PublishSnapshot("AGV_ADDED");
+            Debug.Log("[MAIN] AGV_UP pressed -> waiting for new schedule; current tasks continue.");
         }
     }
 
@@ -175,33 +189,28 @@ public class TimeBasedScheduler : MonoBehaviour
     // =================================================
     void InitMQTT()
     {
-        mqttClient = new MqttClient(
-            mqttBroker,
-            mqttPort,
-            false,
-            null,
-            null,
-            MqttSslProtocols.None
-        );
-
+        mqttClient = new MqttClient(mqttBroker, mqttPort, false, null, null, MqttSslProtocols.None);
         mqttClient.MqttMsgPublishReceived += OnMqttMessage;
-
         mqttClient.Connect(System.Guid.NewGuid().ToString());
-        mqttClient.Subscribe(
-            new[] { scheduleUpdateTopic },
-            new[] { MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE }
-        );
-
+        mqttClient.Subscribe(new[] { scheduleUpdateTopic }, new[] { MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE });
         Debug.Log("[MQTT] Connected & subscribed");
     }
 
     void OnMqttMessage(object sender, MqttMsgPublishEventArgs e)
     {
-        if (e.Topic != scheduleUpdateTopic) return;
+        if (e.Topic != scheduleUpdateTopic || !initialScheduleApplied) return;
 
         string json = Encoding.UTF8.GetString(e.Message);
-        Debug.Log("[MQTT] New schedule received");
-        ApplyNewSchedule(json);
+        Debug.Log("[MQTT] Schedule RECEIVED:\n" + json);
+
+        lock (scheduleLock)
+        {
+            pendingScheduleJson = json;
+            hasNewSchedule = true;
+        }
+
+        if (rescheduleRequested)
+            Debug.Log("[MQTT] Reschedule is armed; new schedule will apply after the NEXT task finishes.");
     }
 
     // =================================================
@@ -211,6 +220,8 @@ public class TimeBasedScheduler : MonoBehaviour
     {
         yield return new WaitForSeconds(setupTime);
         ApplyNewSchedule(initialScheduleJson.text);
+        initialScheduleApplied = true;
+        Debug.Log("[SCHEDULER] Initial schedule applied");
     }
 
     void ApplyNewSchedule(string json)
@@ -218,12 +229,31 @@ public class TimeBasedScheduler : MonoBehaviour
         StopAllExecution();
 
         Wrapper data = JsonUtility.FromJson<Wrapper>("{\"items\":" + json + "}");
-        allTasks = data.items;
+        if (data == null || data.items == null) data = new Wrapper { items = new List<ScheduledTask>() };
 
-        foreach (var t in allTasks)
+        if (isInitialSchedule)
         {
-            t.started = false;
-            t.finished = false;
+            allTasks = data.items;
+            isInitialSchedule = false;
+        }
+        else
+        {
+            // ✅ NO "safe start" shifting.
+            // We ONLY normalize so the FIRST task of the new schedule starts at t=0 from the switch moment.
+            float earliest = (data.items.Count > 0) ? data.items.Min(t => t.start_time) : 0f;
+
+            allTasks = data.items
+                .Select(t =>
+                {
+                    t.start_time -= earliest;   // first task becomes start_time = 0
+                    t.end_time -= earliest;
+                    t.started = false;
+                    t.finished = false;
+                    return t;
+                })
+                .ToList();
+
+            Debug.Log($"[SCHEDULER] New schedule normalized (earliest start was {earliest:F2}s -> now starts at 0.00s).");
         }
 
         t0 = Time.time;
@@ -238,94 +268,150 @@ public class TimeBasedScheduler : MonoBehaviour
     {
         foreach (var c in activeRoutines)
             if (c != null) StopCoroutine(c);
-
         activeRoutines.Clear();
     }
 
     // =================================================
-    // EXECUTION
+    // EXECUTION (GENERATION-SAFE)
     // =================================================
     IEnumerator RunAGV(List<ScheduledTask> tasks)
     {
+        int myGen = scheduleGeneration;
+
         foreach (var t in tasks.OrderBy(x => x.start_time))
         {
+            if (myGen != scheduleGeneration) yield break;
+
             yield return WaitUntilTime(t.start_time);
+            if (myGen != scheduleGeneration) yield break;
+
             t.started = true;
 
-            foreach (string op in ExpandOperation(t))
+            foreach (var op in ExpandOperation(t))
             {
                 agv.StartOperationByName(op);
                 while (agv.IsBusy()) yield return null;
             }
 
             t.finished = true;
+
+            // ✅ switch as soon as *this* task finishes (first finisher triggers the switch)
+            yield return TrySwitchSchedule();
+            if (myGen != scheduleGeneration) yield break;
         }
     }
 
-
     IEnumerator RunRightArm(List<ScheduledTask> tasks)
     {
+        int myGen = scheduleGeneration;
+
         foreach (var t in tasks.OrderBy(x => x.start_time))
         {
-            // Earliest start time (schedule)
-            yield return WaitUntilTime(t.start_time);
+            if (myGen != scheduleGeneration) yield break;
 
-            // NEW: precedence gate for AGV Pick tasks
+            yield return WaitUntilTime(t.start_time);
+            if (myGen != scheduleGeneration) yield break;
+
             if (NeedsPrevTaskBecauseAgvPick(t))
-            {
-                Debug.Log($"[DEP] RightArm waiting: job={t.job} task={t.task} needs previous task finished (AGV Pick)");
                 yield return WaitForPreviousTaskInJob(t);
-            }
+
+            if (myGen != scheduleGeneration) yield break;
 
             t.started = true;
 
-            foreach (string op in ExpandOperation(t))
+            foreach (var op in ExpandOperation(t))
             {
                 rightArm.StartOperationByName(op);
                 while (rightArm.IsRunningOperation()) yield return null;
             }
 
             t.finished = true;
+
+            // ✅ switch as soon as *this* task finishes
+            yield return TrySwitchSchedule();
+            if (myGen != scheduleGeneration) yield break;
         }
     }
 
-
     IEnumerator RunLeftArm(List<ScheduledTask> tasks)
     {
+        int myGen = scheduleGeneration;
+
         foreach (var t in tasks.OrderBy(x => x.start_time))
         {
+            if (myGen != scheduleGeneration) yield break;
+
             yield return WaitUntilTime(t.start_time);
+            if (myGen != scheduleGeneration) yield break;
 
             if (NeedsPrevTaskBecauseAgvPick(t))
-            {
-                Debug.Log($"[DEP] LeftArm waiting: job={t.job} task={t.task} needs previous task finished (AGV Pick)");
                 yield return WaitForPreviousTaskInJob(t);
-            }
+
+            if (myGen != scheduleGeneration) yield break;
 
             t.started = true;
 
-            foreach (string op in ExpandOperation(t))
+            foreach (var op in ExpandOperation(t))
             {
                 leftArm.StartOperationByName(op);
                 while (leftArm.IsRunningOperation()) yield return null;
             }
 
             t.finished = true;
+
+            // ✅ switch as soon as *this* task finishes
+            yield return TrySwitchSchedule();
+            if (myGen != scheduleGeneration) yield break;
         }
     }
 
-
     IEnumerator RunConveyor(List<ScheduledTask> tasks)
     {
+        int myGen = scheduleGeneration;
+
         foreach (var t in tasks.OrderBy(x => x.start_time))
         {
+            if (myGen != scheduleGeneration) yield break;
+
             yield return WaitUntilTime(t.start_time);
+            if (myGen != scheduleGeneration) yield break;
+
             t.started = true;
 
-            float d = Mathf.Max(defaultConveyorTime, t.end_time - t.start_time);
-            yield return new WaitForSeconds(d);
+            yield return new WaitForSeconds(Mathf.Max(defaultConveyorTime, t.end_time - t.start_time));
             t.finished = true;
+
+            // ✅ switch as soon as *this* task finishes
+            yield return TrySwitchSchedule();
+            if (myGen != scheduleGeneration) yield break;
         }
+    }
+
+    IEnumerator TrySwitchSchedule()
+    {
+        // Apply when:
+        // 1) user pressed S or D (rescheduleRequested),
+        // 2) a new schedule has arrived,
+        // 3) AND the first currently-running task just finished (this is exactly when this function is called)
+        if (rescheduleRequested && hasNewSchedule)
+        {
+            string json;
+            lock (scheduleLock)
+            {
+                json = pendingScheduleJson;
+                pendingScheduleJson = null;
+                hasNewSchedule = false;
+            }
+
+            rescheduleRequested = false;
+
+            Debug.Log("[SCHEDULER] Switching to new schedule (triggered by first finished task)");
+            scheduleGeneration++; // invalidate all old loops immediately
+            ApplyNewSchedule(json);
+            yield break;
+        }
+
+        yield break;
     }
 
     // =================================================
@@ -347,13 +433,29 @@ public class TimeBasedScheduler : MonoBehaviour
 
             foreach (var t in grp.Where(x => !x.finished))
             {
+                bool agvDown = (agv != null && agv.IsDown);
+
+                string st;
+                float rem;
+
+                if (agvDown && t.Robot_id == "AGV" && t.started && !t.finished)
+                {
+                    st = "NOT_STARTED";
+                    rem = 0f;
+                }
+                else
+                {
+                    st = t.started ? "ONGOING" : "NOT_STARTED";
+                    rem = Mathf.Max(0, t.end_time - (Time.time - t0));
+                }
+
                 js.tasks.Add(new TaskSnapshot
                 {
                     task = t.task,
                     Robot_id = t.Robot_id,
                     operation = t.operation,
-                    state = t.started ? "ONGOING" : "NOT_STARTED",
-                    remaining_time = Mathf.Max(0, t.end_time - (Time.time - t0))
+                    state = st,
+                    remaining_time = rem
                 });
             }
 
@@ -365,11 +467,17 @@ public class TimeBasedScheduler : MonoBehaviour
         snap.machines.Add(new MachineSnapshot { machine_id = 2, robot = "RightArm", status = rightArm.IsRunningOperation() ? "BUSY" : "IDLE" });
         snap.machines.Add(new MachineSnapshot { machine_id = 4, robot = "LeftArm", status = leftArm.IsRunningOperation() ? "BUSY" : "IDLE" });
 
-        string json = JsonUtility.ToJson(snap, true);
-        mqttClient.Publish(snapshotTopic, Encoding.UTF8.GetBytes(json));
-        Debug.Log("[SNAPSHOT JSON]\n" + json);
+        mqttClient.Publish(snapshotTopic, Encoding.UTF8.GetBytes(JsonUtility.ToJson(snap, true)));
+        //Debug.Log("[MQTT] SNAPSHOT:\n" + snap);
+        string payload = JsonUtility.ToJson(snap, true);
+
+        Debug.Log("[SNAPSHOT OUT]\n" + payload);
+
     }
 
+    // =================================================
+    // HELPERS
+    // =================================================
     IEnumerator WaitUntilTime(float t)
     {
         while (Time.time < t0 + t) yield return null;
@@ -377,35 +485,25 @@ public class TimeBasedScheduler : MonoBehaviour
 
     IEnumerable<string> ExpandOperation(ScheduledTask task)
     {
-        if (!taskMap.ContainsKey(task.operation.name))
-            return new List<string> { task.operation.name };
-
-        return taskMap[task.operation.name];
+        return taskMap.ContainsKey(task.operation.name)
+            ? taskMap[task.operation.name]
+            : new List<string> { task.operation.name };
     }
-    // Returns true if this ScheduledTask expands into an "AGV Pick" sub-operation
+
     bool NeedsPrevTaskBecauseAgvPick(ScheduledTask t)
     {
-        if (t == null) return false;
-        if (t.Robot_id == "AGV") return false; // only gate non-AGV machines
-
-        // ExpandOperation already handles compound ops like "AGV Pick + Conveyor Drop"
+        if (t.Robot_id == "AGV") return false;
         return ExpandOperation(t).Any(op => op == "AGV Pick");
     }
 
-    // Wait until the previous task (by task index) in the SAME job is finished
     IEnumerator WaitForPreviousTaskInJob(ScheduledTask t)
     {
-        // Find the highest task index < current task within same job
         var prev = allTasks
             .Where(x => x.job == t.job && x.task < t.task)
             .OrderByDescending(x => x.task)
             .FirstOrDefault();
 
-        if (prev == null) yield break; // no predecessor
-
-        // Wait until predecessor is finished
-        while (!prev.finished)
-            yield return null;
+        if (prev == null) yield break;
+        while (!prev.finished) yield return null;
     }
-
 }

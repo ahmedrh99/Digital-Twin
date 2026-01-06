@@ -125,7 +125,7 @@ public class MqttBridge : MonoBehaviour
         };
 
         string json = JsonUtility.ToJson(data);
-        Debug.Log("[MQTT → Robot] CMD: " + json);
+        //Debug.Log("[MQTT → Robot] CMD: " + json);
 
         client.Publish(topicCmdOut,
             Encoding.UTF8.GetBytes(JsonUtility.ToJson(data)),
