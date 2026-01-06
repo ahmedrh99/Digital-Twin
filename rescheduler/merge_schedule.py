@@ -128,7 +128,7 @@ def merge_schedule(
     # --------------------------------------------------------
     robot_available = init_robot_availability(ts, busy_ops)
 
-    # 🔑 Track task-level precedence
+    # Track task-level precedence
     last_task_end = {}
 
     for o in prefix + busy_ops:
@@ -159,14 +159,14 @@ def merge_schedule(
         orig_job = int(job_map[new_job_id])
         orig_task = int(task_map[str(new_job_id)][op_id])
 
-        # ❌ skip duplicates
+        # skip duplicates
         if (orig_job, orig_task) in scheduled_jt:
             continue
 
         rid = jt_to_robot[(orig_job, orig_task)]
         op = op_lookup[(orig_job, orig_task)]
 
-        # ✅ TRUE precedence enforcement
+        # TRUE precedence enforcement
         prev_end = ts
         if orig_task > 0:
             prev_end = last_task_end.get((orig_job, orig_task - 1), ts)
@@ -197,7 +197,7 @@ def merge_schedule(
     merged = prefix + busy_ops + tail
     Path(out_path).write_text(json.dumps(merged, indent=2), encoding="utf-8")
 
-    print("✔ Merge completed correctly")
+    print("Merge completed correctly")
     print(f"  Prefix: {len(prefix)}")
     print(f"  Busy:   {len(busy_ops)}")
     print(f"  Tail:   {len(tail)}")
